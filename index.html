@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>7x7 積木拼圖手機破解版</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #333;
+        }
+        h1, h2 {
+            margin: 5px 0;
+            text-align: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 400px;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            text-align: center;
+            box-sizing: border-box;
+            margin-top: 20px;
+        }
+        .grid {
+            display: grid;
+            gap: 4px;
+            margin: 15px auto;
+            justify-content: center;
+        }
+        /* 4x4 設定網格 */
+        .grid-4 {
+            grid-template-columns: repeat(4, 55px);
+            grid-template-rows: repeat(4, 55px);
+        }
+        /* 7x7 解答網格 */
+        .grid-7 {
+            grid-template-columns: repeat(7, 40px);
+            grid-template-rows: repeat(7, 40px);
+        }
+        .cell {
+            background-color: #f0f0f0;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        .paint-cell {
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .btn {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .btn:active {
+            background-color: #45a049;
+            transform: scale(0.98);
+        }
+        .input-field {
+            width: 100%;
+            padding: 12px;
+            margin: 15px 0;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        .hidden {
+            display: none;
+        }
+        .error-msg {
+            color: red;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="password-panel">
+    <h2>鎖定系統</h2>
+    <p style="color: #666; font-size: 14px; margin: 10px 0;">請輸入使用密碼以解鎖破解器：</p>
+    <input type="password" id="pw-input" class="input-field" placeholder="請輸入密碼">
+    <button class="btn" style="background-color: #2196F3;" onclick="checkPassword()">確認解鎖</button>
+    <p class="error-msg id="err-msg"></p>
+</div>
+
+<div class="container hidden" id="setup-panel">
+    <h2 id="setup-title">設定積木 (1/10)</h2>
+    <p style="color: #666; font-size: 14px; margin: 5px 0;">請用手指點選下方格網，畫出積木形狀：</p>
+    
+    <div class="grid grid-4" id="paint-grid"></div>
+    
+    <button class="btn" id="next-btn" onclick="savePiece()">儲存此積木，設定下一個</button>
+</div>
+
+<div class="container hidden" id="result-panel">
+    <h2>🎉 破解完成！</h2>
+    <p style="color: #666; font-size: 14px; margin: 5px 0;">請對照下方位置，將積木移入遊戲中：</p>
+    
+    <div class="grid grid-7" id="result-grid"></div>
+    
+    <button class="btn" style="background-color: #2196F3;" onclick="location.reload()">重新設定新關卡</button>
+</div>
+
+<script>
+    // ======= 您可以在此處修改登入密碼 =======
+    const CORRECT_PASSWORD = "8888"; 
+    // =======================================
+
+    const COLORS = [
+        "#FF8C00", "#1E90FF", "#32CD32", "#BA55D3", "#FF69B4", 
+        "#4B0082", "#FF4500", "#008080", "#8B4513", "#2F4F4F"
+    ];
+    let piecesData = [];
+    let currentSetupIndex = 0;
+    let currentMatrix = Array(4).fill().map(() => Array(4).fill(0));
+
+    // 密碼驗證
+    function checkPassword() {
+        const inputVal = document.getElementById('pw-input').value;
+        const errMsg = document.getElementById('err-msg');
+        
+        if (inputVal === CORRECT_PASSWORD) {
+            document.getElementById('password-panel').classList.add('hidden');
+            document.getElementById('setup-panel').classList.remove('hidden');
+            initPaintGrid();
+        } else {
+            alert('密碼錯誤！請重新輸入。');
+            document.getElementById('pw-input').value = '';
+        }
+    }
+
+    // 支援按下 Enter 鍵解鎖
+    document.getElementById('pw-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            checkPassword();
+        }
+    });
+
+    // 初始化 4x4 繪圖面板
+    const paintGrid = document.getElementById('paint-grid');
+    function initPaintGrid() {
+        paintGrid.innerHTML = '';
+        currentMatrix = Array(4).fill().map(() => Array(4).fill(0));
+        document.getElementById('setup-title').innerText = `設定積木 (${currentSetupIndex + 1}/10)`;
+        document.getElementById('setup-title').style.color = COLORS[currentSetupIndex];
+        
+        for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell paint-cell';
+                cell.dataset.row = r;
+                cell.dataset.col = c;
+                cell.onclick = () => toggleCell(cell, r, c);
+                paintGrid.appendChild(cell);
+            }
+        }
+    }
+
+    function toggleCell(cell, r, c) {
+        if (currentMatrix[r][c] === 0) {
+            currentMatrix[r][c] = 1;
+            cell.style.backgroundColor = COLORS[currentSetupIndex];
+        } else {
+            currentMatrix[r][c] = 0;
+            cell.style.backgroundColor = '#f0f0f0';
+        }
+    }
+
+    function savePiece() {
+        let coords = [];
+        for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+                if (currentMatrix[r][c] === 1) {
+                    coords.push({r, c});
+                }
+            }
+        }
+
+        if (coords.length === 0) {
+            alert('請至少勾選一格來畫出積木！');
+            return;
+        }
+
+        // 座標標準化
+        const minR = Math.min(...coords.map(p => p.r));
+        const minC = Math.min(...coords.map(p => p.c));
+        const normalized = coords.map(p => ({r: p.r - minR, c: p.c - minC}));
+
+        piecesData.push(normalized);
+        currentSetupIndex++;
+
+        if (currentSetupIndex < 10) {
+            initPaintGrid();
+        } else {
+            document.getElementById('setup-panel').classList.add('hidden');
+            document.getElementById('result-panel').classList.remove('hidden');
+            startSolving();
+        }
+    }
+
+    // 7x7 求解演算法
+    function startSolving() {
+        const GRID_SIZE = 7;
+        let grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill('.'));
+        
+        let sortedIndices = Array.from({length: 10}, (_, i) => i)
+            .sort((a, b) => piecesData[b].length - piecesData[a].length);
+
+        function canPlace(piece, r, c) {
+            for (let p of piece) {
+                let nr = r + p.r;
+                let nc = c + p.c;
+                if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE || grid[nr][nc] !== '.') {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function placePiece(piece, r, c, label) {
+            for (let p of piece) {
+                grid[r + p.r][c + p.c] = label;
+            }
+        }
+
+        function solve(index) {
+            if (index === 10) return true;
+            let curKey = sortedIndices[index];
+            let piece = piecesData[curKey];
+
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (canPlace(piece, r, c)) {
+                        placePiece(piece, r, c, curKey);
+                        if (solve(index + 1)) return true;
+                        placePiece(piece, r, c, '.');
+                    }
+                }
+            }
+            return false;
+        }
+
+        const success = solve(0);
+        const resultGrid = document.getElementById('result-grid');
+        resultGrid.innerHTML = '';
+
+        if (success) {
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    const val = grid[r][c];
+                    if (val !== '.') {
+                        cell.style.backgroundColor = COLORS[val];
+                        cell.style.color = 'white';
+                        cell.innerText = `P${val + 1}`;
+                    } else {
+                        cell.style.backgroundColor = '#e0e0e0';
+                    }
+                    resultGrid.appendChild(cell);
+                }
+            }
+        } else {
+            resultGrid.style.display = 'block';
+            resultGrid.style.color = 'red';
+            resultGrid.innerHTML = '<h3>無法解出解答！</h3><p>請重新檢查您設定的積木是否正確。</p>';
+        }
+    }
+</script>
+
+</body>
+</html>
